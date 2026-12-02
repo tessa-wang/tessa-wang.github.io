@@ -102,6 +102,9 @@
   h3 { font-size: 26px; }
   .col p + p { margin-top: 1.1em; }
   .lede { font-size: clamp(20px, 2.2vw, 24px); margin-top: 24px; }
+  .hint a { text-decoration: none; }
+  .hint a:hover { text-decoration: underline; text-underline-offset: 3px; }
+  .hint a:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; border-radius: 2px; }
   .hint { margin-top: 48px; font-family: var(--mono); font-size: 12px; letter-spacing: 0.12em; text-transform: uppercase; opacity: 0.75; }
   .placeholder { opacity: 0.7; font-style: italic; }
 
@@ -325,7 +328,7 @@
         <div class="hero-text">
           <h1 class="f">Tessa Wang</h1>
           <p class="lede f">Welcome to my personal website. This is where I post my projects, research, writing, and anything else on my mind.</p>
-          <p class="hint f">read more ↓</p>
+          <p class="hint f"><a href="#about" id="read-more">read more ↓</a></p>
         </div>
         <img class="portrait f" src="images/portrait-3.webp" alt="Portrait of Tessa">
       </div>
@@ -333,7 +336,7 @@
 
     <section class="section card" id="about" data-world="215">
       <div class="col">
-        <h2 class="f">About me</h2>
+        <h2 class="f" tabindex="-1">About me</h2>
           <p class="f">I'm a business student at the Schulich School of Business (Business Analytics and Finance), looking for a Summer 2027 internship in GTM or BizOps at a tech company in SF or Toronto.</p>
           <p class="f">I find more efficient ways for teams to work. Last summer, I built an AI agent that drafts loan performance commentary for a $5.5B commercial real estate portfolio, work that takes analysts an estimated 100+ hours per review cycle.</p>
           <p class="f">I grew up in Vancouver, where I took the photos on this site, and moved to Toronto for academics and to play on York's Varsity Field Hockey Team.</p>
@@ -543,6 +546,17 @@
   }
 
 
+  // "Read more" glides down to About me and moves keyboard focus there, so Tab carries on from About
+  document.getElementById('read-more').addEventListener('click', function (e) {
+    if (document.body.classList.contains('editing')) return; // edit mode: clicking edits the text instead
+    e.preventDefault();
+    var about = document.getElementById('about');
+    var r = about.querySelector('.col').getBoundingClientRect();
+    if (r.height < innerHeight - 48) scrollToEl(about); // fits on screen: centre it
+    else window.scrollTo({ top: r.top + window.scrollY - 24, behavior: reduceMotion ? 'auto' : 'smooth' }); // taller (phones): show its top
+    about.querySelector('h2').focus({ preventScroll: true });
+  });
+
   // Hide sports photos that haven't been uploaded yet (instead of showing a broken image)
   Array.prototype.forEach.call(document.querySelectorAll('.pics img, .photo-grid img'), function (img) {
     function missing() { img.classList.add('missing'); }
@@ -560,11 +574,30 @@
     });
     layout(); measureText(); requestUpdate(); // the box changed height
   }
+  // Tab button id "tab-writing" -> address "#writing"
+  function tabName(t) { return t.id.replace('tab-', ''); }
+  function tabFromHash() {
+    var name = location.hash.slice(1);
+    return tabs.filter(function (t) { return tabName(t) === name; })[0];
+  }
+  function setHash(t) {
+    // replaceState changes the address without jumping the page or filling up the Back button
+    history.replaceState(null, '', location.pathname + location.search + '#' + tabName(t));
+  }
+  // Opening a link like tessawang.com/#writing: show that tab and scroll to the Life box
+  function openTabFromHash() {
+    var t = tabFromHash();
+    if (!t) return;
+    selectTab(t);
+    var box = document.getElementById('trailhead');
+    window.scrollTo({ top: box.getBoundingClientRect().top + window.scrollY - 24, behavior: 'auto' });
+  }
+  addEventListener('hashchange', openTabFromHash);
   tabs.forEach(function (t, i) {
-    t.addEventListener('click', function () { selectTab(t); });
+    t.addEventListener('click', function () { selectTab(t); setHash(t); });
     t.addEventListener('keydown', function (e) {
       var d = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
-      if (d) { var n = tabs[(i + d + tabs.length) % tabs.length]; n.focus(); selectTab(n); }
+      if (d) { var n = tabs[(i + d + tabs.length) % tabs.length]; n.focus(); selectTab(n); setHash(n); }
     });
   });
 
@@ -663,6 +696,7 @@
   });
   function start() {
     layout(); measureText(); update();
+    openTabFromHash();
   }
   if (document.readyState === 'complete') start(); else addEventListener('load', start);
   if (document.fonts) document.fonts.ready.then(function () { layout(); measureText(); requestUpdate(); });
